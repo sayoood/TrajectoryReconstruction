@@ -295,7 +295,10 @@ def process_one(zip_path, out_dir, scratch, args, log) -> dict:
     # ---------------------------------------------------- frame & trajectory
     vframe = estimate_vehicle_frame(session)
     log(f"vehicle frame: {vframe.fwd_sign_source}, lateral_score={vframe.lateral_score:.3f}")
-    traj = estimate_trajectory(session, vframe)
+    t_lo = getattr(args, "t_start", None)
+    if t_lo is not None:
+        log(f"trajectory starts at session time {t_lo:.1f} s (--t-start): earlier data excluded")
+    traj = estimate_trajectory(session, vframe, t_lo=t_lo)
     val = validate(session, vframe, traj, k=5)
     log.block("validation", val)
     d_traj = DG.diagnose_trajectory(traj, val)
@@ -1128,6 +1131,11 @@ def main():
     ap.add_argument("--frame-quality", type=int, default=90)
     ap.add_argument("--frame-width", type=int, default=0, help="0 keeps native width")
     ap.add_argument("--video-stride", type=int, default=1)
+    ap.add_argument("--t-start", type=float, default=None,
+                    help="start the trajectory at this session time (s). For a manoeuvre at the "
+                         "start of a recording -- e.g. reversing out of a parking space, which the "
+                         "forward-only speed model and the NEGATIVE_SPEED check cannot represent "
+                         "(2026-11-21 Oberer Brand: min speed -2.1 m/s in the first 20 s).")
     ap.add_argument("--render-window", type=float, nargs=2, default=None,
                     metavar=("T0", "T1"),
                     help="only write per-frame outputs (trajectory.jsonl, frames, video) for "

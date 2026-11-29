@@ -113,6 +113,15 @@ window with an 8-frame gap; the gyro method restricted to low speed and features
 gives 1385-1430 px. Lane width from the tape height (f-independent) is 3.66 m, consistent with
 1.25 m. Windows at motorway speed are unusable for the flow fit (tracking fails).
 
+## `--t-start` (2026-11-29)
+
+`pipeline.py --t-start <s>` starts the trajectory at that session time. The speed model is
+forward-only (a dashcam car does not reverse), so a manoeuvre with reversing at the start of a
+recording drives the estimated speed negative and the run is REJECTED (`NEGATIVE_SPEED`).
+MEASURED on 2026-11-21 Oberer Brand (25.5 min, daylight): min speed -2.12 m/s, only at 12-19 s
+while turning in a residential street at < 1.6 m/s GNSS speed (legacy accel mode: -1.15 m/s at the
+same place); everything after it passed (hold-out heading p95 1.40 deg, speed RMS 0.22 m/s).
+
 ## Variable-frame-rate video: exact frame access (2026-11-22)
 
 The night recordings of 2026-11-21 (Galaxy S24 Ultra, main lens) are variable-frame-rate:
