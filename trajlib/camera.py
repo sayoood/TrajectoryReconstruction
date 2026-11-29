@@ -235,7 +235,13 @@ def estimate_foe(video, cam: CameraModel, t_windows, proc_width: int = 640,
         if len(quiet_t) > 50:
             # a pair is usable only if its own midpoint was rotationally quiet
             mid = 0.5 * (video.pts[:-1] + video.pts[1:])
-            near = np.abs(mid[:, None] - quiet_t[None, :]).min(axis=1) < 1e-6
+            # nearest quiet midpoint by binary search. The previous all-pairs
+            # |mid[:, None] - quiet_t[None, :]| table is n_frames x n_quiet: on a
+            # 25-min daylight drive (2026-11-21 Oberer Brand, 45,846 frames, about
+            # half of them quiet) that is ~8 GB and the process was OOM-killed.
+            q = np.sort(quiet_t)
+            j = np.clip(np.searchsorted(q, mid), 1, len(q) - 1)
+            near = np.minimum(np.abs(mid - q[j - 1]), np.abs(mid - q[j])) < 1e-6
             keep_pair = np.zeros(len(video.pts), dtype=bool)
             keep_pair[1:] = near
             keep_pair[:-1] |= near
