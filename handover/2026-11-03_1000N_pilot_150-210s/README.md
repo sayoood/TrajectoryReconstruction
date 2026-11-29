@@ -19,6 +19,19 @@ The source video is on Drive next to this project:
 → `Camera/1793693299492.mp4` (3840x2160, H.264). Frame indices below refer to that file
 (they are identical in the 1080p transcode used for processing).
 
+## Self-contained package (added 2026-11-29)
+
+Everything needed to use this piece is in this folder; no Drive access needed.
+
+| path | content |
+|---|---|
+| `video/front_1080p_150-210s.mp4` | the 60 s of front video, 1920x1080, H.264, 1,800 frames. Clip frame `k` = source frame `4487 + k` (checked: first and last clip frames match source frames 4487 and 6286), clip PTS = source PTS - 149.560344 s (exact to 0.001 ms) |
+| `sensors/*.csv` | the phone's sensor streams for session time **145-216 s**, unmodified rows in Sensor Logger format (gyroscope, accelerometers, gravity, orientation, magnetometer, compass, barometer, **GPS `Location.csv` as recorded**, light, battery) plus `Metadata.csv`. Microphone streams are left out. Join on `seconds_elapsed` (session seconds) |
+| `frame_index.csv` | now also has `clip_frame` and `clip_pts_s` per frame |
+| `example_load.py` | loads one frame, its trajectory record and the sensor samples around it, and draws the future path with the pipeline's own camera model: `python example_load.py 900 out.jpg` |
+
+Time for a clip frame: `t_session = 150.030367 + clip_pts_s` (equivalently `0.47 + pts_s`).
+
 ## Files
 
 | file | content |

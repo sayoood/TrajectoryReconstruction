@@ -1,0 +1,2 @@
+version,device name,recording epoch time,recording time,recording timezone,platform,appVersion,device id,sensors,sampleRateMs,standardisation,platform version
+3,SM-S928B,1793693299034,2026-11-03_08-08-19,Europe/Berlin,android,1.68,a80d5ceb-d6df-4a4f-803c-df8ef48714a3,Accelerometer|Gravity|Gyroscope|Orientation|Magnetometer|Compass|Barometer|Location|Camera|Microphone|Light|Battery|Battery Temp|Brightness|Annotation|TotalAcceleration,10|10|10|10|10|10|0|0|10000|100|0|1000|1000|1000||10,false,37
