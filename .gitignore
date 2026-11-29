@@ -6,3 +6,6 @@ __pycache__/
 work/
 synchronized_output/
 *-android/
+
+# the self-contained handover clip is deliberate (see handover/.../README.md)
+!handover/2026-11-03_1000N_pilot_150-210s/video/*.mp4
