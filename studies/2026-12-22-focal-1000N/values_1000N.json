@@ -1,0 +1,11 @@
+{
+ "focal": 785.0,
+ "horizon": 544.5,
+ "yaw": -8.85,
+ "height": 1.163,
+ "focal_source": "MEASURED 2026-12-22 on the whole drive: video yaw rate against sensor yaw rate 775 px, video-only epipolar 804 px, tracked road points 784 px (CHANGES.md)",
+ "yaw_source": "MEASURED 2026-12-22: lane check on 155 straight frames of the whole drive, angle -0.01 deg",
+ "pitch_source": "horizon row 544.5 px: lane vanishing point 544 px, tracked road points 545 px",
+ "height_source": "MEASURED: focal x height = 913 px*m from centre-line dashes, 911 from tracked road points; divided by 785 px",
+ "note": "focal length, yaw, horizon row and height corrected; 'raw_sources' and 'cross_checks' are the record of the original pipeline run. The trajectory does not depend on these values."
+}

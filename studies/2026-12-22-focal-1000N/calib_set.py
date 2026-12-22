@@ -1,0 +1,1 @@
+import json,sys,math; src,dst,f,h,z,y=sys.argv[1],sys.argv[2],*map(float,sys.argv[3:7]); k=json.load(open(src)); k['K'].update(fx=f,fy=f); k['extrinsics'].update(yaw_deg=y,pitch_deg=math.degrees(math.atan((h-540)/f)),height_m=z); k['horizon_row_px']=h; json.dump(k,open(dst,'w'))

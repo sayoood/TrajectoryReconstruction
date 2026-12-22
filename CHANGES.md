@@ -200,6 +200,39 @@ by ground position. Score turns by direction.
 
 Scripts: `studies/2026-12-22-focal-2026-11-21/`.
 
+## Focal length of the 1000N recording: 785 px, not 700 (2026-12-22)
+
+Same phone, but the ultra-wide (0.6x) lens; this is the camera model of the 1000N pilot package. Whole
+drive, turning sections at 4-60, 360-392, 452-540 and 630-670 s:
+
+| method | focal (1080p) |
+|---|---|
+| video only, epipolar | 804 [798, 809], four sections 788-813 |
+| video yaw rate = sensor yaw rate | 775 [770, 782], four sections 771-782 |
+| road points followed near to far (2,434 chains, 9 turning stretches), all values free | 784 [764, 809], height 1.162 m [1.114, 1.205], horizon row 545 |
+
+(5-95 % block bootstrap.) A radial distortion term does not improve the agreement.
+
+**Why 700.** It came from far-field image shift in the pilot window (150-210 s, 84 km/h, gentle bends). At
+that speed forward motion and rotation look alike in the image; the free fit gives 690 px there. With the
+direction of travel held at its measured value the same window gives 766 px, the turning sections 784 px.
+
+**Height.** The road only shows focal x height. The lane dashes gave 913 px m, the road points 911 px m
+without knowing that value; at 785 px this is **1.163 m**, not 1.30 m. Yaw **-8.85 deg**, horizon row 544.5.
+
+| 1000N, drawn path, whole drive | 700 px set | 785 px set |
+|---|---|---|
+| direction error in turns | 1.49 deg [1.20, 2.03], 1.43 to the inside | 0.60 deg [0.49, 0.73], no bias |
+| sideways error in turns | 0.42 m, 0.28 to the inside | 0.29 m, no bias |
+| lane angle on straight road | +0.28 deg (149 frames) | -0.01 deg (155 frames) |
+| prediction vs outcome at 30 m | +0.11 m (104 pairs) | 0.00 m (107 pairs) |
+
+Inside the pilot window alone the two sets cannot be told apart: only 21 straight frames (angle -0.31 deg
+with the new set, -0.18 with the old) and bends too gentle for the road-point test. The trajectory does
+not depend on the camera values.
+
+Scripts: `studies/2026-12-22-focal-1000N/`.
+
 ## `--t-start` began at the wrong place (2026-12-22)
 
 The filter was seeded from the first GNSS fix of the recording, also when `--t-start` skips the

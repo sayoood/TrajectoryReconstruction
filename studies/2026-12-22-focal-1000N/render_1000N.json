@@ -1,0 +1,15 @@
+{
+ "sensors": "WORK/sens/1000N",
+ "video": "WORK/v1080/1000N/Camera/1793693299492.mp4",
+ "t_video_start": 0.470022968719656,
+ "yaw": -8.85,
+ "horizon": 544.5,
+ "lat": 0.0,
+ "lat_solve": 0.0,
+ "f": 785.0,
+ "L": 1.75,
+ "h": 1.163,
+ "near": 4.0,
+ "out": "WORK/render/1000N",
+ "crf": 22
+}

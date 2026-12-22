@@ -7,7 +7,14 @@ reference that any additional (synthesised) camera views must be consistent with
 > **Corrected 2026-12-22.** Files from before this date have a wrong path in turns: the point 5 s
 > ahead was off by 0.82 m on average in turns above 20 deg (max 1.00 m). `trajectory.jsonl`,
 > `frame_index.csv`, `calibration.json`, `report.json` and `verify_summary.json` were replaced;
-> video, sensors and camera model are unchanged. Cause and evidence: `CHANGES.md`, 2026-12-22.
+> video and sensors are unchanged. Cause and evidence: `CHANGES.md`, 2026-12-22.
+
+> **Camera model corrected 2026-12-22 (later the same day). Views generated with the old one need
+> redoing.** Focal length **785 px instead of 700 px**, yaw -8.85 deg instead of -9.6, camera height
+> 1.163 m instead of 1.30 m, horizon row 544.5 instead of 544. On straight road the two sets look
+> almost alike; in turns the old one drew the path 0.28 m too far to the inside. Replaced:
+> `camera.json`, `calibration.json`, `report.json`, `verify_summary.json`. The trajectory does not
+> depend on these values. Evidence: `CHANGES.md`, "Focal length of the 1000N recording".
 
 ## What it is
 
@@ -55,8 +62,8 @@ Time for a clip frame: `t_session = 150.030367 + clip_pts_s` (equivalently `0.47
 * **Time**: session seconds since the Sensor Logger epoch. For a frame,
   `t_session = 0.47 s + pts_s` (gyro-synchronised; three frequency bands agree to 35 ms).
 * **Camera**: pinhole, principal point at the image centre, OpenCV axes (x right, y down, z forward).
-  Camera position in the vehicle frame: (1.75, 0.0, 1.30) m. Rotation: yaw -9.6 deg (camera points
-  right of the driving direction), pitch +0.33 deg (horizon row 544 at 1080p), roll 0.
+  Camera position in the vehicle frame: (1.75, 0.0, 1.163) m. Rotation: yaw -8.85 deg (camera points
+  right of the driving direction), pitch +0.33 deg (horizon row 544.5 at 1080p), roll 0.
   At 4K multiply fx, fy, cx, cy and the horizon row by 2.
 * A ground point at forward range X and lateral offset Y from the camera projects to
   `v = v_h + f*h/X`, `u = c_x + f*Y/X` (flat road).
@@ -67,27 +74,32 @@ Time for a clip frame: `t_session = 150.030367 + clip_pts_s` (equivalently `0.47
   speed RMS 0.14 m/s, heading p95 1.41 deg. (Before the 2026-12-22 correction: 1.36 m, 0.27 m/s,
   1.53 deg; the gain also contains the accelerometer fix of 2026-11-22.)
 * Projection vs the painted lane lines (`tools/verify_overlay.py` on the clip, 21 straight frames
-  with both lines): path-vs-lane angle median +0.16 deg (p10/p90 -0.81/+0.82); ribbon centre and full
-  width inside the lane to 30 m on 21/21 frames; prediction vs outcome +0.04 / +0.05 m median at
-  20 / 30 m. This check only sees straight road.
+  with both lines, in three short stretches): path-vs-lane angle median -0.31 deg (p10/p90 -1.19/+0.39);
+  ribbon centre inside the lane to 30 m on 21/21 frames, full width on 16/21; prediction vs outcome
+  -0.01 / -0.06 m median at 20 / 30 m. This check only sees straight road. The yaw is set on the whole
+  drive (155 straight frames: angle -0.01 deg, prediction vs outcome 0.00 / 0.00 m), not on this piece.
+* Drawn path in turns, against 2,434 road points followed from near to far (whole drive, 9 turning
+  stretches, median speed about 20 km/h): direction error 0.60 deg [0.49, 0.73], no bias to one side;
+  with the old camera values 1.49 deg [1.20, 2.03] and 1.43 deg to the inside. The fast, gentle bends of
+  this piece cannot tell the two sets apart.
 
 ## Caveats: read before using
 
-* **Camera values are measured on this window, then fixed by hand** (pipeline overrides): focal
-  700 px from image rotation vs gyro, height 1.30 m from lane-dash motion, yaw and horizon from the
-  lane vanishing point. They are not yet validated over the full 11 minutes.
+* **Camera values are measured on the whole drive, then fixed by hand**: focal 785 px from three
+  methods (775 to 804 px, so about +-2 %), height 1.163 m from lane-dash motion and road points (the
+  product focal x height is what the road shows), yaw and horizon from lane lines.
 * The lens model assumes the phone already corrected ultra-wide distortion; residual distortion
   toward the image edges is untested.
 * Lateral offset 0 is assumed, longitudinal 1.75 m is estimated from the car's proportions; neither
   was measured with a tape.
 * The bottom third of the image is the car's dashboard and bonnet; any generated view should mask it.
 * Only 21 of 600 sampled frames are straight enough for the lane metric; most of the piece is bends.
-* The full 11-minute render with these settings is in progress; a package for the whole drive will follow.
+* The overlay video of the full 11 minutes was rendered on 2026-12-22 with these values; it is not in this repository.
 
-Produced by `pipeline.py` (TrajectoryReconstruction repo) with:
+Produced by `pipeline.py` (TrajectoryReconstruction repo); the same call with the corrected camera values:
 
 ```
---focal-px 700 --cam-yaw -9.6 --cam-roll 0 --horizon-row 544 --cam-height 1.30 --lock-height
+--focal-px 785 --cam-yaw -8.85 --cam-roll 0 --horizon-row 544.5 --cam-height 1.163 --lock-height
 --lateral-offset 0.0 --lock-lateral --mount-longitudinal 1.75 --vehicle-width 1.923
 --render-window 150 210
 ```
