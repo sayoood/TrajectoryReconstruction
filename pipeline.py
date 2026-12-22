@@ -68,7 +68,7 @@ PENDING, RUNNING, DONE, REJECTED, FAILED = "PENDING", "RUNNING", "DONE", "REJECT
 # registry stores it per recording, so a fixed bug automatically re-opens the
 # archives it previously mis-handled -- without that, a rejection is permanent
 # even after the code that caused it has been corrected.
-PIPELINE_VERSION = "1.7.0-rear-axle"
+PIPELINE_VERSION = "1.7.1-late-start"
 
 
 # --------------------------------------------------------------------------- #

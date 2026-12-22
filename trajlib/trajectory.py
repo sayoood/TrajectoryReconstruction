@@ -358,13 +358,22 @@ def estimate_trajectory(session, vframe, t_lo=None, t_hi=None, cfg=None,
     # NaN from the first step -- exactly what happened on the Rose Ave recording,
     # where the opening fixes have speed = -1 and bearing = -1.  Seed from the
     # first fix that actually carries a finite value.
-    g0 = gps.iloc[0]
+    #
+    # With ``t_lo`` the first fix of the RECORDING is where the car was, not where it
+    # is: seeding there put a drive started 20 s in 249 m off, and the outlier gate
+    # then kept it there (2026-08-08 14-19-54).  Seed from the first fix after t_lo.
+    seed = gps
+    if t_lo is not None:
+        seed = gps[gps["seconds_elapsed"].to_numpy(dtype=float) >= t_start - dt]
+        if not len(seed):
+            raise ValueError(f"no GNSS fix at or after t_lo = {t_lo} s")
+    g0 = seed.iloc[0]
     p0 = enu.forward(float(g0["latitude"]), float(g0["longitude"]))[0, :2]
 
     def _first_finite(col, default):
-        if col not in gps.columns:
+        if col not in seed.columns:
             return default
-        v = gps[col].to_numpy(dtype=float)
+        v = seed[col].to_numpy(dtype=float)
         ok = np.nonzero(np.isfinite(v))[0]
         return float(v[ok[0]]) if len(ok) else default
 

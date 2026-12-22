@@ -162,6 +162,18 @@ length of the 2026-11-21 recordings was fitted against the old path and is in do
 self-calibration gives 1251 px [1212, 1283] and the yaw-rate match about 1280 px (Oberer Brand).
 It affects drawing only, not the trajectory.
 
+## `--t-start` began at the wrong place (2026-12-22)
+
+The filter was seeded from the first GNSS fix of the recording, also when `--t-start` skips the
+beginning. If the car has moved on by then, the start is wrong by that distance, and the outlier gate
+keeps down-weighting the fixes that would correct it. MEASURED: 2026-08-08 14-19-54 with `--t-start 20`
+ended 249 m off (REJECTED by the hold-out). Now seeded from the first fix at or after the start. Runs
+without `--t-start` are unchanged.
+
+2026-11-21 Oberer Brand (`--t-start 25`, the car had hardly moved) is affected only at its beginning:
+the 5 s point by up to 0.94 m in the first second, at most 0.23 m from 32 s and 0.02 m from 60 s on
+(session time; the export starts at 28.03 s, so only frames before about 1,650).
+
 ## Frame decoding with an older ffmpeg (2026-12-22)
 
 The decoder options added on 2026-11-22 (`-fps_mode`, `-enc_time_base demux`) need ffmpeg 6.1. MEASURED
