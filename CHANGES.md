@@ -88,6 +88,9 @@ to a stretch of the drive for a quick check; calibration still uses the whole re
 Mount by tape (`Data/.../261121_Verbauort_Smartphone-Kamera_Position_Masse.PNG`): 0.95 m behind
 the front axle (1.996 m ahead of the rear axle), 0.00 m lateral, 1.25 m above ground.
 
+**Superseded 2026-12-22: focal 1290 px, and with it the yaw angles. See "Focal length of the
+2026-11-21 recordings" below. The table keeps the values of November.**
+
 | recording | focal (1080p) | horizon row | yaw | source |
 |---|---|---|---|---|
 | St2392 (19:04) | 1430 px | 434.5 | -0.708 deg | lane VP (71 frames, spread 0.13 deg) |
@@ -160,7 +163,42 @@ excluded stretch (Oberer Brand was reported at 1.83 m; the exported part was at 
 **Open.** Overlay videos rendered before this date show the old path in turns. The 1430 px focal
 length of the 2026-11-21 recordings was fitted against the old path and is in doubt: video-only
 self-calibration gives 1251 px [1212, 1283] and the yaw-rate match about 1280 px (Oberer Brand).
-It affects drawing only, not the trajectory.
+It affects drawing only, not the trajectory. *(Settled the same day: 1290 px, next section.)*
+
+## Focal length of the 2026-11-21 recordings: 1290 px, not 1430 (2026-12-22)
+
+The 1430 px came from road-surface flow against the ego motion, and that motion was the export with
+the double phone offset. The same measurement (Oberer Brand, 962 turning frame pairs) gives **1526 px**
+with the old path and **1314 px** with the corrected one. The old path also "confirmed" the tape height
+(1.253 m at 1430 px), which made the wrong pair look right.
+
+Five measurements, three drives, none of them uses the others' assumptions:
+
+| method | Oberer Brand (day) | 19:37 (night) | Westpark (night) |
+|---|---|---|---|
+| video only, epipolar | 1240 [1210, 1277] | 1259 [1029, 1272] | 1231 [1201, 1253] |
+| video yaw rate = sensor yaw rate | 1276 [1270, 1283] | 1273 [1255, 1301] | 1263 [1243, 1294] |
+| road flow, corrected path | 1314 [1302, 1328] | | |
+| road points followed over 1-2.5 s (7,964 chains, 27 turns) | 1289 [1278, 1297] | | |
+
+(5-95 % block bootstrap.) **1290 px** is used for all four drives. Lane vanishing point and horizon row
+are measured in pixels and stay; the yaw angles follow: St2392 and Westpark -0.785 deg, 19:37 -0.738 deg.
+
+**Oberer Brand** now has a full camera set: horizon row 438, lateral 0.00 m, yaw **-0.61 deg** (the
+-0.88 deg of November was off by 0.36 deg). Lane check on 1,483 straight frames: angle 0.00 deg, lane
+offset at 10 m +0.01 lane widths, prediction vs outcome at 30 m -0.03 m (700 pairs).
+
+**The road points also settle the pivot of the car.** With the reference point left free, they put it
+0.03 m [-0.21, +0.57] from the rear axle; the old export sat at -2 m. Direction error of the drawn path
+in turns above 12 deg: 0.12 m (no bias) against 0.19 m (0.11 m to the inside) before. The wrong path and
+the wrong focal length partly cancelled each other in the image, so the videos change less than the
+trajectories did.
+
+**What a fixed camera cannot do.** The body leans about 0.8 deg per m/s2 [0.2, 1.2] and pitches; at 16 m
+that moves the apparent distance by about 10 %, and in a turn it looks like a sideways error when scored
+by ground position. Score turns by direction.
+
+Scripts: `studies/2026-12-22-focal-2026-11-21/`.
 
 ## `--t-start` began at the wrong place (2026-12-22)
 
