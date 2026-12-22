@@ -26,6 +26,7 @@ per-frame jitter, which accumulates to ~1.7 s of drift over 78 s if ignored.
 """
 from __future__ import annotations
 
+import functools
 import json
 import os
 import shutil
@@ -180,6 +181,23 @@ def pick_anchor(anchors: dict, lo: float = -3.0, hi: float = 15.0):
 # --------------------------------------------------------------------------- #
 # Image-derived angular rate
 # --------------------------------------------------------------------------- #
+@functools.lru_cache(maxsize=None)
+def _one_frame_in_one_frame_out(ffmpeg: str) -> tuple:
+    """Output options that make ``ffmpeg`` emit each decoded frame exactly once.
+
+    ``-fps_mode`` needs ffmpeg 5.1 and ``-enc_time_base demux`` 6.1; Ubuntu 22.04 ships
+    4.4 and Debian 12 ships 5.1. An unknown option makes ffmpeg exit before the first
+    frame (MEASURED with 4.2.2), so ask the binary itself, and fall back to the older
+    spelling of the same thing.
+    """
+    new = ("-fps_mode", "passthrough", "-enc_time_base:v", "demux")
+    old = ("-vsync", "passthrough", "-enc_time_base:v", "-1")
+    ok = subprocess.run([ffmpeg, "-v", "error", "-f", "lavfi", "-i", "color=s=16x16:d=0.1",
+                         "-pix_fmt", "gray", *new, "-f", "rawvideo", "-"],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+    return new if ok else old
+
+
 def _iter_gray_frames(path: str, width: int, height: int, first: int = 0,
                       count: int | None = None):
     """Yield down-scaled grayscale frames straight out of ffmpeg (fast path).
@@ -189,7 +207,7 @@ def _iter_gray_frames(path: str, width: int, height: int, first: int = 0,
     the preceding keyframe, which on this ~1 s-GOP phone footage silently
     shifted every timestamp by up to a second and poisoned the lag estimate.
     """
-    # ``-fps_mode passthrough``: emit each decoded frame exactly once.  The rawvideo
+    # Pass frames through: emit each decoded frame exactly once.  The rawvideo
     # muxer has no timestamps, so ffmpeg's default is constant-rate output, which
     # DUPLICATES frames on variable-frame-rate video -- and the caller pairs frames
     # with ``video.pts`` by index.  MEASURED on 2026-11-21 St2392 (night, 33/40 ms
@@ -197,7 +215,7 @@ def _iter_gray_frames(path: str, width: int, height: int, first: int = 0,
     # timestamps drifted by up to ~290 frames over the clip.
     cmd = [_ff("ffmpeg"), "-v", "error", "-i", path,
            "-vf", f"scale={width}:{height}", "-pix_fmt", "gray",
-           "-fps_mode", "passthrough", "-enc_time_base:v", "demux",
+           *_one_frame_in_one_frame_out(_ff("ffmpeg")),
            "-f", "rawvideo", "-"]
     n = width * height
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, bufsize=n * 8)
@@ -207,6 +225,11 @@ def _iter_gray_frames(path: str, width: int, height: int, first: int = 0,
         while True:
             buf = proc.stdout.read(n)
             if len(buf) < n:
+                if k == 0 and proc.wait() != 0:
+                    # Zero frames used to end the loop quietly, and the sync then fell
+                    # back to a weaker source without saying why.
+                    raise RuntimeError(f"ffmpeg decoded no frame of {path} "
+                                       f"(exit code {proc.returncode}); its error is above")
                 break
             if k >= first:
                 # copy: frombuffer is read-only and OpenCV needs writable input

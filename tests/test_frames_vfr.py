@@ -119,3 +119,24 @@ def test_sync_decoder_emits_each_frame_once(vfr_video):
     from trajlib.timesync import _iter_gray_frames
     n = sum(1 for _ in _iter_gray_frames(vfr_video.path, 64, 20))
     assert n == len(vfr_video.pts)
+
+
+def test_sync_decoder_works_with_an_older_ffmpeg(vfr_video, tmp_path, monkeypatch):
+    """ffmpeg before 5.1 rejects ``-fps_mode`` and decodes nothing (measured with 4.2.2)."""
+    from trajlib import timesync as TS
+    fake = tmp_path / "ffmpeg"
+    fake.write_text("#!/bin/sh\nfor a in \"$@\"; do [ \"$a\" = -fps_mode ] && exit 1; done\n"
+                    f"exec {shutil.which('ffmpeg')} \"$@\"\n")
+    fake.chmod(0o755)
+    real = TS._ff
+    monkeypatch.setattr(TS, "_ff", lambda name: str(fake) if name == "ffmpeg" else real(name))
+    assert TS._one_frame_in_one_frame_out(str(fake))[0] == "-vsync"
+    assert sum(1 for _ in TS._iter_gray_frames(vfr_video.path, 64, 20)) == len(vfr_video.pts)
+
+
+def test_sync_decoder_fails_loudly_when_nothing_decodes(tmp_path):
+    from trajlib.timesync import _iter_gray_frames
+    broken = tmp_path / "broken.mp4"
+    broken.write_bytes(b"not a video")
+    with pytest.raises(RuntimeError, match="decoded no frame"):
+        next(_iter_gray_frames(str(broken), 64, 20))

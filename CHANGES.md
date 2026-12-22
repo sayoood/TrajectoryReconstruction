@@ -162,6 +162,14 @@ length of the 2026-11-21 recordings was fitted against the old path and is in do
 self-calibration gives 1251 px [1212, 1283] and the yaw-rate match about 1280 px (Oberer Brand).
 It affects drawing only, not the trajectory.
 
+## Frame decoding with an older ffmpeg (2026-12-22)
+
+The decoder options added on 2026-11-22 (`-fps_mode`, `-enc_time_base demux`) need ffmpeg 6.1. MEASURED
+with 4.2.2: ffmpeg rejects them and decodes 0 of 60 frames, the generator ended without an error, and
+the gyro synchronisation lost its image rate silently. `timesync` now asks the binary what it accepts
+and uses the older spelling (`-vsync passthrough -enc_time_base -1`) where needed: 1,800 of 1,800
+frames of the 1000N clip with both 4.2.2 and 6.1.1. A video that yields no frame at all now raises.
+
 ## `--t-start` (2026-11-29)
 
 `pipeline.py --t-start <s>` starts the trajectory at that session time. The speed model is
