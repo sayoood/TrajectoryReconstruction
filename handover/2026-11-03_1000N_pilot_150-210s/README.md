@@ -4,6 +4,11 @@ From the TrajectoryReconstruction session, for the Scenario Flywheel work: one v
 60-second piece of real driving with its ego trajectory and front-camera calibration, as the
 reference that any additional (synthesised) camera views must be consistent with.
 
+> **Corrected 2026-12-22.** Files from before this date have a wrong path in turns: the point 5 s
+> ahead was off by 0.82 m on average in turns above 20 deg (max 1.00 m). `trajectory.jsonl`,
+> `frame_index.csv`, `calibration.json`, `report.json` and `verify_summary.json` were replaced;
+> video, sensors and camera model are unchanged. Cause and evidence: `CHANGES.md`, 2026-12-22.
+
 ## What it is
 
 | item | value |
@@ -58,11 +63,13 @@ Time for a clip frame: `t_session = 150.030367 + clip_pts_s` (equivalently `0.47
 
 ## How good it is (MEASURED on this piece)
 
-* Trajectory (whole 11 min drive, GNSS hold-out, every 5th fix withheld): position RMS 1.36 m,
-  speed RMS 0.27 m/s, heading p95 1.53 deg.
-* Projection vs the painted lane lines (`tools/verify_overlay.py`, 29 straight frames with both
-  lines): path-vs-lane angle median -0.14 deg (p10/p90 -0.96/+0.84); ribbon centre inside the lane to
-  30 m on 29/29 frames, full width on 26/29; prediction vs outcome +0.01 m median at 20 and 30 m.
+* Trajectory (whole 11 min drive, GNSS hold-out, every 5th fix withheld): position RMS 1.02 m,
+  speed RMS 0.14 m/s, heading p95 1.41 deg. (Before the 2026-12-22 correction: 1.36 m, 0.27 m/s,
+  1.53 deg; the gain also contains the accelerometer fix of 2026-11-22.)
+* Projection vs the painted lane lines (`tools/verify_overlay.py` on the clip, 21 straight frames
+  with both lines): path-vs-lane angle median +0.16 deg (p10/p90 -0.81/+0.82); ribbon centre and full
+  width inside the lane to 30 m on 21/21 frames; prediction vs outcome +0.04 / +0.05 m median at
+  20 / 30 m. This check only sees straight road.
 
 ## Caveats: read before using
 
@@ -74,7 +81,7 @@ Time for a clip frame: `t_session = 150.030367 + clip_pts_s` (equivalently `0.47
 * Lateral offset 0 is assumed, longitudinal 1.75 m is estimated from the car's proportions; neither
   was measured with a tape.
 * The bottom third of the image is the car's dashboard and bonnet; any generated view should mask it.
-* Only 29 of 1,800 frames are straight enough for the lane metric; most of the piece is bends.
+* Only 21 of 600 sampled frames are straight enough for the lane metric; most of the piece is bends.
 * The full 11-minute render with these settings is in progress; a package for the whole drive will follow.
 
 Produced by `pipeline.py` (TrajectoryReconstruction repo) with:

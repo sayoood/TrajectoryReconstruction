@@ -46,8 +46,7 @@ def _pos_err(traj, gps, idx):
                          if "altitude" in gps.columns else None)[:, :2]
     inside = (t >= traj.t[0]) & (t <= traj.t[-1])
     t, p = t[inside], p[inside]
-    E = np.interp(t, traj.t, traj.E)
-    N = np.interp(t, traj.t, traj.N)
+    E, N, _ = traj.phone_at(t)          # GNSS observes the phone, not the axle
     return np.hypot(E - p[:, 0], N - p[:, 1]), t, inside
 
 
@@ -58,7 +57,8 @@ def _stats(e, unit=""):
             f"p95={np.percentile(e, 95):.2f}{unit}  max={e.max():.2f}{unit}  n={len(e)}")
 
 
-def holdout_validation(session, vframe, k: int = 5, cfg=None, enu=None) -> dict:
+def holdout_validation(session, vframe, k: int = 5, cfg=None, enu=None,
+                       t_lo: float | None = None) -> dict:
     """k-fold hold-out over the GNSS fixes.
 
     Fold ``i`` removes every ``k``-th fix starting at ``i``, refits the whole
@@ -81,7 +81,7 @@ def holdout_validation(session, vframe, k: int = 5, cfg=None, enu=None) -> dict:
         sub.sensors = dict(session.sensors)
         sub.sensors["gps"] = gps_full[keep].reset_index(drop=True)
         try:
-            tr = estimate_trajectory(sub, vframe, cfg=cfg, enu=enu)
+            tr = estimate_trajectory(sub, vframe, t_lo=t_lo, cfg=cfg, enu=enu)
         except Exception:
             continue
         held = np.nonzero(~keep)[0]
@@ -89,7 +89,7 @@ def holdout_validation(session, vframe, k: int = 5, cfg=None, enu=None) -> dict:
         errs.append(e)
         if "speed" in gps_full.columns:
             v_true = gps_full["speed"].to_numpy(dtype=float)[held][inside]
-            verrs.append(np.interp(t_h, tr.t, tr.speed) - v_true)
+            verrs.append(tr.phone_at(t_h)[2] - v_true)
         if "bearing" in gps_full.columns and "speed" in gps_full.columns:
             v_true = gps_full["speed"].to_numpy(dtype=float)[held][inside]
             b = bearing_to_math_angle(gps_full["bearing"].to_numpy(dtype=float)[held][inside])
@@ -136,7 +136,10 @@ def internal_consistency(traj) -> dict:
     return out
 
 
-def validate(session, vframe, traj, k: int = 5, cfg=None) -> ValidationReport:
+def validate(session, vframe, traj, k: int = 5, cfg=None,
+             t_lo: float | None = None) -> ValidationReport:
+    """``t_lo`` and ``cfg`` must be the ones ``traj`` was solved with, or the refits
+    score a stretch (or a mount) that is not exported."""
     rep = ValidationReport()
     gps = session["gps"]
 
@@ -145,10 +148,11 @@ def validate(session, vframe, traj, k: int = 5, cfg=None) -> ValidationReport:
     if "speed" in gps.columns:
         t = gps["seconds_elapsed"].to_numpy(dtype=float)
         m = (t >= traj.t[0]) & (t <= traj.t[-1])
-        dv = np.interp(t[m], traj.t, traj.speed) - gps["speed"].to_numpy(dtype=float)[m]
+        dv = traj.phone_at(t[m])[2] - gps["speed"].to_numpy(dtype=float)[m]
         rep.insample["speed (m/s)"] = _stats(np.abs(dv), " m/s")
 
-    rep.holdout = holdout_validation(session, vframe, k=k, cfg=cfg, enu=traj.enu)
+    rep.holdout = holdout_validation(session, vframe, k=k, cfg=cfg, enu=traj.enu,
+                                     t_lo=t_lo)
     rep.consistency = internal_consistency(traj)
 
     if traj.meta.get("accel_tier") == 4:

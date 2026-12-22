@@ -31,6 +31,19 @@ State
 * ``b_omega`` gyro yaw bias (rad/s)
 * ``b_a``    forward accelerometer bias (m/s^2)
 
+``E, N, v`` describe the **rear axle**, not the phone.  "The vehicle moves along
+its heading" is only true there: a phone ``L`` metres ahead swings sideways at
+``omega * L`` in every turn.  The phone's offset ``(lever_long, lever_lat)``
+therefore belongs in the measurement model -- GNSS sees
+``rear_axle + R(psi) (L, W)`` -- and the solved path needs no shift afterwards.
+The GNSS *bearing* is the exception: geometrically it should be the phone's
+course, ``psi + atan(omega L / v)``, but MEASURED against headings solved without
+any bearing it contains 0.02 [-0.25, 0.26] of that swing (Galaxy S24 Ultra,
+328 turning fixes), i.e. the receiver reports the vehicle's heading.  Modelling
+the swing anyway raised the hold-out heading p95 on all three test drives.
+Until 2026-12-22 the filter ignored the offset and the export subtracted it
+from a path that already moved like the rear axle, see CHANGES.md.
+
 Propagation uses the IMU as a control input (accelerometer + gyro), and GNSS
 position / speed / bearing enter as measurements.  The RTS pass then
 redistributes future information backwards, which is what turns a causal
@@ -70,6 +83,22 @@ class TrajectoryResult:
     @property
     def yaw_rate(self):
         return np.gradient(np.unwrap(self.x[:, IPSI]), self.t)
+
+    def phone_at(self, t):
+        """Where the *phone* is at times ``t``: ``(E, N, speed)``.
+
+        The state is the rear axle; GNSS observes the phone.  Any comparison
+        against a fix's position has to be made here, not against ``E``/``N``.
+        """
+        L = float(self.meta.get("lever_long", 0.0))
+        W = float(self.meta.get("lever_lat", 0.0))
+        psi = np.interp(t, self.t, np.unwrap(self.heading))
+        v = np.interp(t, self.t, self.speed)
+        w = np.interp(t, self.t, self.yaw_rate)
+        c, s = np.cos(psi), np.sin(psi)
+        return (np.interp(t, self.t, self.E) + L * c - W * s,
+                np.interp(t, self.t, self.N) + L * s + W * c,
+                np.hypot(v - w * W, w * L))
 
     def pos_std(self):
         """1-sigma horizontal position uncertainty (m)."""
@@ -174,6 +203,8 @@ DEFAULT_CFG = dict(
     gate_chi2=16.0,          # innovation gate (2-DOF, ~4 sigma)
     hacc_inflate=1.0,        # inflating the reported accuracy measurably hurt
                              # hold-out position; trust the receiver's own number
+    lever_long=0.0,          # phone position in the vehicle frame, metres ahead of
+    lever_lat=0.0,           # the rear axle / left of its centre (see State above)
     accel_mode="auto",       # longitudinal accel source: auto | legacy | none
                              # (see trajlib/accel_source.py)
 )
@@ -304,8 +335,12 @@ def estimate_trajectory(session, vframe, t_lo=None, t_hi=None, cfg=None,
         fc = min(cfg["gyro_lowpass_hz"], 0.45 * fs)
         omega = sosfiltfilt(butter(2, fc, "low", fs=fs, output="sos"), omega)
 
+    L, W_lat = float(cfg["lever_long"]), float(cfg["lever_lat"])
     asrc = longitudinal_acceleration(session, vframe, t_grid, mode=cfg.get("accel_mode", "auto"))
     a_f = asrc.a_fwd
+    if asrc.usable:
+        # The accelerometer rides on the phone: a_phone = dv/dt - omega^2 L - domega/dt W.
+        a_f = a_f + omega ** 2 * L + np.gradient(omega, dt) * W_lat
     if not asrc.usable:
         # No trustworthy longitudinal input: model speed as a random walk whose
         # noise covers real vehicle accelerations, and let GNSS drive it.
@@ -337,7 +372,8 @@ def estimate_trajectory(session, vframe, t_lo=None, t_hi=None, cfg=None,
     b0 = _first_finite("bearing", None)
     psi0 = float(bearing_to_math_angle(b0)) if b0 is not None else 0.0
 
-    x = np.array([p0[0], p0[1], v0, psi0, 0.0, 0.0])
+    x = np.array([p0[0] - L * np.cos(psi0) + W_lat * np.sin(psi0),
+                  p0[1] - L * np.sin(psi0) - W_lat * np.cos(psi0), v0, psi0, 0.0, 0.0])
     P = np.diag([25.0, 25.0, 4.0, (np.pi / 2) ** 2, 1e-3, 0.5])
 
     x_f = np.zeros((n, NX));   P_f = np.zeros((n, NX, NX))
@@ -372,16 +408,24 @@ def estimate_trajectory(session, vframe, t_lo=None, t_hi=None, cfg=None,
 
         for m in meas.get(k, []):
             kind, z, R = m[0], m[1], m[2]
+            # phone velocity in the vehicle frame: forward, and sideways in a turn
+            w_k = omega[k] - x[IBW]
+            vx, vy = x[IV] - w_k * W_lat, w_k * L
             if kind == "pos":
                 Rp = np.asarray(R) * (cfg["hacc_inflate"] ** 2)
                 for j, ax in enumerate((IE, IN)):
+                    c, s = np.cos(x[IPSI]), np.sin(x[IPSI])
+                    arm = (L * c - W_lat * s, L * s + W_lat * c)
                     H = np.zeros(NX); H[ax] = 1.0
-                    x, P, ok = _update_scalar(x, P, H, float(z[j] - x[ax]), float(Rp[j]),
-                                              gate=cfg["gate_chi2"])
+                    H[IPSI] = (-arm[1], arm[0])[j]
+                    x, P, ok = _update_scalar(x, P, H, float(z[j] - x[ax] - arm[j]),
+                                              float(Rp[j]), gate=cfg["gate_chi2"])
                     n_used += ok
             elif kind == "spd":
-                H = np.zeros(NX); H[IV] = 1.0
-                x, P, ok = _update_scalar(x, P, H, float(z - x[IV]), float(R),
+                sp = float(np.hypot(vx, vy))
+                moving = vx > 0.5
+                H = np.zeros(NX); H[IV] = vx / sp if moving else 1.0
+                x, P, ok = _update_scalar(x, P, H, float(z - (sp if moving else x[IV])), float(R),
                                           gate=cfg["gate_chi2"])
                 n_used += ok
                 if len(m) > 3 and m[3]:
@@ -389,6 +433,8 @@ def estimate_trajectory(session, vframe, t_lo=None, t_hi=None, cfg=None,
                     x, P, _ = _update_scalar(x, P, H, float(0.0 - x[IV]), cfg["zupt_sigma"] ** 2)
             elif kind == "brg":
                 H = np.zeros(NX); H[IPSI] = 1.0
+                # Compared with the body heading, NOT with the phone's course: the
+                # receiver's bearing does not contain the swing (see State above).
                 x, P, ok = _update_scalar(x, P, H, float(wrap_pi(z - x[IPSI])), float(R),
                                           gate=cfg["gate_chi2"])
                 n_used += ok
@@ -422,6 +468,7 @@ def estimate_trajectory(session, vframe, t_lo=None, t_hi=None, cfg=None,
 
     meta = dict(n=n, dt=dt, n_updates=int(n_used), n_gps=len(gps),
                 accel_tier=asrc.tier, accel_source=asrc.name,
+                lever_long=L, lever_lat=W_lat, reference="rear axle",
                 accel_quality=float(asrc.quality), accel_usable=bool(asrc.usable),
                 t_start=float(t_grid[0]), t_end=float(t_grid[-1]),
                 lat0=enu.lat0, lon0=enu.lon0, alt0=enu.alt0)
@@ -431,58 +478,13 @@ def estimate_trajectory(session, vframe, t_lo=None, t_hi=None, cfg=None,
 # --------------------------------------------------------------------------- #
 # Per-frame extraction in the ego frame
 # --------------------------------------------------------------------------- #
-def to_vehicle_reference(ego: dict, longitudinal_m: float, lateral_m: float) -> dict:
-    """Re-express a phone-referenced ego window about the vehicle reference point.
-
-    GNSS locates the *phone*, so the raw trajectory is the phone's path.  The
-    vehicle body does not follow it: a rigid body's points trace different
-    curves, and a point mounted ``L`` metres ahead of the rear axle swings wide
-    through every turn.  With the phone at vehicle-frame ``(L forward, W left)``
-    the reference point's path is
-
-        ref(t) = phone(t) - R(psi(t)) . (L, W)
-
-    -- a *rotated, per-point* transform.  Shifting the path by a constant ``-W``
-    instead (what the renderer used to do) is only right while the heading is
-    constant; the residual is
-
-        dy = -L.sin(psi) + W.(1 - cos psi)
-
-    which is zero on straight road and grows with heading change.  Measured on
-    the Rose Ave recording with L = 2.4 m that reaches **2.57 m** at the 5 s
-    horizon -- more than a lane width -- while every straight-road check still
-    showed centimetres.  That is exactly the error signature of a ribbon that
-    looks right until the car turns.
-
-    Speed is recomputed along the transformed path: in a turn the phone and the
-    reference point genuinely move at different speeds (``v_phone - v_ref`` is
-    of order ``omega * L``, ~0.6 m/s at 0.3 rad/s).
-    """
-    L, W = float(longitudinal_m), float(lateral_m)
-    if L == 0.0 and W == 0.0:
-        return ego
-    out = dict(ego)
-    psi = np.asarray(ego["yaw"], dtype=float)
-    c, s = np.cos(psi), np.sin(psi)
-    out["x"] = np.asarray(ego["x"], dtype=float) + L * (1.0 - c) + W * s
-    out["y"] = np.asarray(ego["y"], dtype=float) - L * s + W * (1.0 - c)
-    t = np.asarray(ego["t"], dtype=float)
-    if len(t) > 2:
-        sp = np.hypot(np.gradient(out["x"], t), np.gradient(out["y"], t))
-        out["speed"] = sp
-        out["speed_ref"] = float(np.interp(0.0, t, sp))
-    out["reference"] = "vehicle"
-    out["mount_longitudinal_m"] = L
-    out["mount_lateral_m"] = W
-    return out
-
-
 def ego_trajectory(traj: TrajectoryResult, t_ref: float,
                    t_past: float = 3.0, t_future: float = 5.0,
                    dt_out: float = 0.1, standstill_speed: float = 0.15,
                    t_future_standstill: float = 1.0) -> dict | None:
     """Slice the smoothed session trajectory into the ego frame at ``t_ref``.
 
+    The path is the rear axle's (see *State* in the module docstring).
     Returns positions in FLU vehicle coordinates at ``t_ref`` -- x forward,
     y left, both zero at ``t_ref`` -- with negative ``t`` in the past and
     positive in the future.  This is the layout end-to-end driving models expect.

@@ -28,8 +28,7 @@ from trajlib import viz
 from trajlib.camera import calibrate_camera
 from trajlib.frame_folder import load_frame_folder
 from trajlib.io_sensorlogger import load_reassembled_session, load_session
-from trajlib.trajectory import (ego_trajectory, estimate_trajectory,
-                                to_vehicle_reference)
+from trajlib.trajectory import ego_trajectory, estimate_trajectory
 from trajlib.steering import AUDI_A6_ETRON, apply_drivability, estimate_steering
 from trajlib.vehicle_frame import estimate_vehicle_frame
 
@@ -105,7 +104,8 @@ def main():
           f"({time.time() - t0:.0f}s)")
 
     vframe = estimate_vehicle_frame(session)
-    traj = estimate_trajectory(session, vframe)
+    traj = estimate_trajectory(session, vframe, cfg=dict(
+        lever_long=args.mount_longitudinal, lever_lat=args.lateral_offset))
     print(f"traj    : {traj.meta['n']} steps, accel tier {traj.meta['accel_tier']}, "
           f"pos 1-sigma median {np.median(traj.pos_std()):.2f} m")
 
@@ -173,8 +173,6 @@ def main():
     for n, fi in enumerate(usable):
         ego = ego_trajectory(traj, float(frame_times[fi]), t_past=args.t_past,
                              t_future=args.t_future, dt_out=0.1)
-        if ego is not None:
-            ego = to_vehicle_reference(ego, args.mount_longitudinal, args.lateral_offset)
         img = (video.read_bgr(int(fi)) if hasattr(video, "read_bgr")
                else _grab_bgr(video.path, float(video.pts[fi])))
         if ego is None or img is None:

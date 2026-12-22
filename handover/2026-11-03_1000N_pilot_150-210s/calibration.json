@@ -65,12 +65,12 @@
    "value": 1.75,
    "unit": "m",
    "source": "operator prior",
-   "note": "+forward. Phone position ahead of the vehicle reference point (rear axle). The exported trajectory is the rear axle's path, not the phone's: a point mounted this far forward swings wide through every turn, and ignoring it left up to 2.6 m of lateral error at intersections while straight-road checks still showed centimetres."
+   "note": "+forward. Phone position ahead of the vehicle reference point (rear axle), used as the GNSS lever arm inside the filter. The exported trajectory is the rear axle's path, not the phone's."
   },
   "trajectory_reference": {
    "value": "rear axle",
    "unit": "-",
-   "source": "phone re-referenced by (L=1.75, W=+0.00) m via a per-point rigid transform"
+   "source": "state of the filter; GNSS lever arm (L=1.75, W=+0.00) m"
   },
   "vehicle_width_m": {
    "value": 1.923,
@@ -102,5 +102,6 @@
   "fh_spread": 0.0,
   "hfov_deg": 54.67,
   "focal_rejected": "54.7 deg HFOV out of band"
- }
+ },
+ "trajectory_reexported_utc": "2026-12-22T11:44:10.027430+00:00"
 }

@@ -113,6 +113,55 @@ window with an 8-frame gap; the gyro method restricted to low speed and features
 gives 1385-1430 px. Lane width from the tape height (f-independent) is 3.66 m, consistent with
 1.25 m. Windows at motorway speed are unusable for the flow fit (tracking fails).
 
+## The exported path was wrong in turns: phone-to-axle offset applied twice (2026-12-22)
+
+**Symptom.** The exported "rear axle" moved sideways at -2.04 m x yaw rate in every turn
+(all three 2026-11-21 recordings), with a mount offset of 1.996 m. A rear axle does not move sideways.
+
+**Cause.** The filter moves its state along the heading, which is only true for the rear axle, while
+GNSS measures the phone 2 m ahead of it. The solved path therefore already had the shape of the rear
+axle's path, and `to_vehicle_reference` then subtracted the phone offset once more. Invisible on
+straight road; at 5 s the error is `2 L sin(turn/2)`.
+
+| recording | mean error at 5 s, turns > 20 deg | frames off by > 0.5 m |
+|---|---|---|
+| Oberer Brand | 1.41 m | 21 % |
+| 2026-11-21 19:37 | 1.68 m | 24 % |
+| Am Westpark | 1.44 m | 17 % |
+| 1000N pilot | 0.82 m | 32 % |
+
+**Fix.** The filter state IS the rear axle; the phone offset (`--mount-longitudinal`,
+`--lateral-offset`) enters the GNSS position and speed measurement model and the accelerometer
+(centripetal term). No shift at export; `to_vehicle_reference` is gone.
+
+**The GNSS bearing is not the phone's course.** Geometry says it should contain
+`atan(omega L / v)`. MEASURED against headings solved without any bearing (328 turning fixes, Oberer
+Brand) it contains 0.02 [-0.25, 0.26] of that, so it is compared with the vehicle heading. A first
+version of this fix modelled the swing and raised the hold-out heading p95 on all three drives.
+One phone model (Galaxy S24 Ultra) only.
+
+**Evidence.** GNSS hold-out (every 5th fix withheld), before -> after:
+
+| recording | position RMS | speed RMS | heading p95 |
+|---|---|---|---|
+| Oberer Brand (from 25 s) | 0.96 -> 0.76 m | 0.22 -> 0.19 m/s | 1.40 -> 1.28 deg |
+| 2026-11-21 19:37 | 2.13 -> 1.91 m | 0.47 -> 0.44 m/s | 4.59 -> 4.25 deg |
+| Am Westpark | 0.94 -> 0.87 m | 0.29 -> 0.28 m/s | 1.66 -> 1.62 deg |
+
+Independent of GNSS and IMU rotation: a path from video yaw plus speed (Oberer Brand town sections,
+972 windows turning > 20 deg) differs from the export by 0.82 m before and 0.23 m after (mean over
+5 s). The video also sees the phone swing out at 1.88 m x yaw rate [1.67, 2.00].
+
+**Also fixed.** With `--t-start`, validation refitted from the start of the recording and scored the
+excluded stretch (Oberer Brand was reported at 1.83 m; the exported part was at 0.96 m).
+
+**New.** `tools/reexport_trajectory.py` re-solves a finished run without decoding its video.
+
+**Open.** Overlay videos rendered before this date show the old path in turns. The 1430 px focal
+length of the 2026-11-21 recordings was fitted against the old path and is in doubt: video-only
+self-calibration gives 1251 px [1212, 1283] and the yaw-rate match about 1280 px (Oberer Brand).
+It affects drawing only, not the trajectory.
+
 ## `--t-start` (2026-11-29)
 
 `pipeline.py --t-start <s>` starts the trajectory at that session time. The speed model is
