@@ -4,12 +4,15 @@ Until 2026-12-22 the filter assumed the phone itself moves along its heading (it
 not: it swings out at omega*L in a turn) and the export then subtracted the offset. On
 straight road both are invisible; in turns the exported path was off by 2 L sin(dpsi/2).
 """
+from types import SimpleNamespace
+
 import numpy as np
 import pandas as pd
 import pytest
 
+from pipeline import _ego_at
 from trajlib.io_sensorlogger import Session
-from trajlib.trajectory import ego_trajectory, estimate_trajectory
+from trajlib.trajectory import estimate_trajectory
 from trajlib.validate import holdout_validation
 
 L, W = 2.0, -0.15
@@ -67,9 +70,16 @@ def drive():
 
 
 def _path_errors(traj, t, E, N, psi):
+    """5 s error of the path as pipeline.py EXPORTS it.
+
+    Through ``_ego_at`` on purpose: the error lived in the export, not in the filter, and
+    a test of the filter state alone passes on the broken code too (checked).
+    """
+    args = SimpleNamespace(t_past=3.0, t_future=5.0, dt_out=0.1, standstill_speed=0.15,
+                           t_future_standstill=1.0, mount_longitudinal=L, lateral_offset=W)
     out = []
     for tr in np.arange(20.0, 220.0, 1.0):
-        e = ego_trajectory(traj, tr)
+        e = _ego_at(traj, tr, args)
         k = int(round(tr / .01)); m = k + np.round(e["t"] / .01).astype(int)
         c, s = np.cos(psi[k]), np.sin(psi[k]); dE, dN = E[m] - E[k], N[m] - N[k]
         out.append((np.hypot(e["x"] - (c * dE + s * dN), e["y"] - (-s * dE + c * dN))[-1],
@@ -83,7 +93,7 @@ def test_path_is_the_rear_axles_through_turns(drive):
     err = _path_errors(traj, t, E, N, psi)
     turning = err[:, 1] > np.deg2rad(45)
     assert turning.sum() > 30
-    assert err[turning, 0].mean() < 0.35, err[turning, 0].mean()     # old export: > 1.5 m
+    assert err[turning, 0].mean() < 0.35, err[turning, 0].mean()     # old export: 2.5 m
 
     # a rear axle does not move sideways
     q = (np.abs(w) > .2)
