@@ -24,4 +24,6 @@ The comparison exposed the turn error described in `CHANGES.md` (2026-12-22).
 `holdout_old_vs_new.py`, `solve_without_bearing.py` and `bearing_content.py` are the checks behind
 that fix.
 
+Applied to a real YouTube video with on-screen gauges: `../2026-12-23-prague-youtube`.
+
 The scripts are kept as run. `WORK` and `REPO` stand for the session's work folder and this repository.
