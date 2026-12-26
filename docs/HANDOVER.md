@@ -141,8 +141,9 @@ comma2k19 (about 33 hours; check licence and download yourself; TanitAD has a re
 trajectories is in one place; `Keys.txt` and `.env` are now ignored by git here; caches removed. Nothing on Drive was deleted:
 the cloud session may only change files it created itself, and all of those are current.
 
-**For you, after the PI has seen the list.** Use the Drive trash (30 days to undo), never permanent deletion, and log every item
-with its reason in `docs/DATA_REMOVED.md`.
+**For you. The PI approved this list on 26 December 2026.** The approval covers exactly the items in this table, each with the condition in its
+"action" column. Anything else needs a new approval. Use the Drive trash (30 days to undo), never permanent deletion, and log every
+item with its reason in `docs/DATA_REMOVED.md`.
 
 | item | evidence | action |
 |---|---|---|
@@ -158,7 +159,8 @@ sensor values in them is wrong by 0.3 s, but they are the **only copy** of the 2
 Keep one of the two after comparing them.
 
 **Not checked yet:** 16 of the 23 older zips directly in `TrajectoryReconstruction` (ten from the morning of 2026-08-08, four from
-2026-08-12, two from 2025-08-14). They are private to the PI, so I could not read them. Run your integrity check first. Only then decide.
+2026-08-12, two from 2025-08-14). They are private to the PI, so I could not read them. Run your integrity check first, then
+ask the PI about any that fail.
 
 **What counts as proven corrupt.** At least one of: the zip or video cannot be opened after a second download with matching size;
 the checksum inside the zip fails; no video index; fewer than 60 pictures; GPS identical in more than half of the moving time;
@@ -538,7 +540,7 @@ Every phase ends with something the PI can open. If a check fails, stay in the p
 | phase | content | done when |
 |---|---|---|
 | **0 Reproduce** | Section 1 | Appendix A numbers within 5 % on your machine |
-| **1 Order** | Package layout, integrity stage, inventory of all recordings including the 16 unchecked, cleaning list approved and carried out | Tests green, `tanit check` gives a verdict for every file, `DATA_REMOVED.md` complete |
+| **1 Order** | Package layout, integrity stage, inventory of all recordings including the 16 unchecked, approved cleaning list carried out | Tests green, `tanit check` gives a verdict for every file, `DATA_REMOVED.md` complete |
 | **2 Own recordings** | Pipeline A as stages, profiles, package writer. Run all 36 | 36 packages, or a stated reason for each that failed; the PI has watched 5 evidence videos including the worst |
 | **3 Database and daily job** | TanitDB, queue, daily run, report, backup | Seven nights in a row without help; a restore from backup was tried; a kill in the middle of a run leaves nothing half-published |
 | **4 Dashboard** | Overview, measurements, measurement, processing, review | Acceptance list in section 12 |
@@ -564,7 +566,7 @@ Phases 4 and 5 can run side by side. Do not start mass downloads before phase 5 
 | question | my recommendation |
 |---|---|
 | Which YouTube channels may be downloaded, and on what basis? | Write to the owners of Roadcamz and Dashcam Diner first: most usable position stamps. Ask for original files |
-| Is the removal list in section 5 approved? | Yes, through the trash, after the frozen-GPS test exists |
+| Removal list in section 5 | **Approved on 26 December 2026.** Nothing open |
 | Should `TrajectoryReconstruction` stay public? | Make it private before packages, layouts or lists get close to it |
 | May stills with faces and number plates go to the Claude API? | Blur them first |
 | Model for mass captions and monthly limit? | Compare on 100 segments, then decide |
