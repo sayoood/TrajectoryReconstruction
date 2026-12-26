@@ -7,6 +7,8 @@ Input: a Sensor Logger (Android) export — camera MP4 plus IMU / GNSS / orienta
 Output: for every video frame, the vehicle's past and future trajectory in the ego frame,
 plus a bird's-eye view and an in-image projection.
 
+**Taking over this project? Start with [docs/HANDOVER.md](docs/HANDOVER.md).**
+
 See [AUDIT.md](AUDIT.md) for the review of the previous pipeline, the bugs found, and the
 measured performance of this one.
 
@@ -19,7 +21,8 @@ measured performance of this one.
 | `Trajectory_Calucation_Deepthink/`, `Sensor_Data_synchronization/` | the original notebooks |
 | `tests/` | `python -m pytest -q` |
 | `tools/verify_overlay.py` | measures whether a rendered overlay stays in the lane |
-| `studies/` | calibration studies of the 2026-08-08 recording: probes, raw results, write-ups |
+| `studies/` | one dated folder per study: calibration, focal length, trajectories from video alone, gauges, dashcam stamps |
+| `docs/HANDOVER.md` | plan for the production pipeline, TanitDB and the dashboard |
 | `docs/` | integration notes and the log of calibration claims that were retracted |
 | [`CHANGES.md`](CHANGES.md) | what changed since the original Google Drive version, and why |
 
